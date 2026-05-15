@@ -236,10 +236,14 @@
     </button>
 
     <div class="container">
-        <!-- Back Button -->
-        <button onclick="history.back()" class="btn btn-secondary" style="margin-bottom: 1rem;">
-            ← Back to Career Matches
-        </button>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <button onclick="history.back()" class="btn btn-secondary">
+                ← Back to Career Matches
+            </button>
+            <a href="/download-roadmap/{{ role_id }}" class="btn btn-primary" id="downloadPdfBtn">
+                📥 Download PDF Roadmap
+            </a>
+        </div>
 
         <!-- Header -->
         <header class="header">

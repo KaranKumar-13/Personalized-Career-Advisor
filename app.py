@@ -4,9 +4,11 @@ Intelligent role matching with compatibility scores
 """
 
 
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_file
 import sqlite3
 import os
+import io
+from fpdf import FPDF
 
 # Auto-create database if it does not exist (for Railway)
 if not os.path.exists("database/career_compass.db"):
@@ -937,6 +939,86 @@ def get_specializations():
         'Mobile Computing'
     ]
     return jsonify({'specializations': specializations})
+
+@app.route('/download-roadmap/<int:role_id>')
+def download_roadmap(role_id):
+    """Generate and download roadmap as PDF"""
+    db = get_db()
+    role = db.execute('SELECT * FROM career_roles WHERE id = ?', (role_id,)).fetchone()
+    
+    if not role:
+        db.close()
+        return "Role not found", 404
+        
+    phases = db.execute('''
+        SELECT * FROM roadmap_phases 
+        WHERE role_id = ? 
+        ORDER BY phase_number
+    ''', (role_id,)).fetchall()
+    
+    # Create PDF
+    pdf = FPDF()
+    pdf.add_page()
+    
+    # Title
+    pdf.set_font("Helvetica", 'B', 24)
+    pdf.set_text_color(102, 126, 234) # var(--primary) color
+    pdf.cell(0, 20, f"{role['role_name']} Roadmap", align='C', new_x="LMARGIN", new_y="NEXT")
+    
+    pdf.set_font("Helvetica", 'I', 12)
+    pdf.set_text_color(108, 117, 125) # var(--text-secondary)
+    pdf.multi_cell(0, 10, role['description'], align='C')
+    pdf.ln(10)
+    
+    # Content
+    for phase in phases:
+        # Phase Header
+        pdf.set_font("Helvetica", 'B', 16)
+        pdf.set_text_color(118, 75, 162) # var(--secondary)
+        pdf.cell(0, 10, f"Phase {phase['phase_number']}: {phase['phase_name']}", new_x="LMARGIN", new_y="NEXT")
+        
+        pdf.set_font("Helvetica", '', 11)
+        pdf.set_text_color(50, 50, 50)
+        pdf.multi_cell(0, 7, f"Duration: {phase['estimated_duration']}\n{phase['phase_description']}")
+        pdf.ln(5)
+        
+        # Topics
+        topics = db.execute('''
+            SELECT * FROM roadmap_topics 
+            WHERE phase_id = ? 
+            ORDER BY topic_order
+        ''', (phase['id'],)).fetchall()
+        
+        for topic in topics:
+            pdf.set_font("Helvetica", 'B', 12)
+            pdf.set_text_color(0, 0, 0)
+            prefix = "[IMPORTANT] " if topic['is_essential'] else "- "
+            pdf.cell(10) # Indent
+            pdf.cell(0, 8, f"{prefix}{topic['topic_name']}", new_x="LMARGIN", new_y="NEXT")
+            
+            pdf.set_font("Helvetica", '', 10)
+            pdf.set_text_color(80, 80, 80)
+            pdf.cell(15) # More indent
+            pdf.multi_cell(0, 6, topic['description'])
+            
+            # Resource link
+            link = topic['resource_link'] or get_mdn_link(topic['topic_name'])
+            pdf.set_font("Helvetica", 'I', 9)
+            pdf.set_text_color(102, 126, 234)
+            pdf.cell(15)
+            pdf.cell(0, 6, f"Resource: {link}", new_x="LMARGIN", new_y="NEXT", link=link)
+            pdf.ln(3)
+        
+        pdf.ln(5)
+        
+    db.close()
+    
+    # Output PDF to buffer
+    output = io.BytesIO(pdf.output())
+    output.seek(0)
+    
+    filename = f"{role['role_name'].replace(' ', '_')}_Roadmap.pdf"
+    return send_file(output, as_attachment=True, download_name=filename, mimetype='application/pdf')
 
 if __name__ == '__main__':
     print("\n" + "="*60)
