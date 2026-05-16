@@ -230,10 +230,15 @@
 
 <body>
     <!-- Theme Toggle -->
-    <button class="theme-toggle" id="themeToggle">
-        <span class="theme-toggle-icon">🌙</span>
-        <span class="theme-toggle-text">Dark Mode</span>
-    </button>
+    <div class="theme-switch-container">
+        <label class="theme-switch">
+            <input type="checkbox" id="themeToggle">
+            <span class="slider">
+                <span class="sun-icon">☀️</span>
+                <span class="moon-icon">🌙</span>
+            </span>
+        </label>
+    </div>
 
     <div class="container">
         <!-- Back Button -->
