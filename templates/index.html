@@ -193,11 +193,12 @@
                     <label class="form-label">⏰ When do you want to be job-ready?</label>
                     <div class="skills-grid radio-grid">
                         <label class="skill-item radio-card">
-                            <input type="radio" name="timeline" value="3 months" required class="skill-checkbox">
+                            <!-- Fix: Moved required attribute to the pre-selected 6 months option for consistency -->
+                            <input type="radio" name="timeline" value="3 months" class="skill-checkbox">
                             <span class="skill-label">3 months</span>
                         </label>
                         <label class="skill-item radio-card">
-                            <input type="radio" name="timeline" value="6 months" checked class="skill-checkbox">
+                            <input type="radio" name="timeline" value="6 months" required checked class="skill-checkbox">
                             <span class="skill-label">6 months</span>
                         </label>
                         <label class="skill-item radio-card">
