@@ -16,6 +16,8 @@ cursor = conn.cursor()
 print("Creating advanced database schema...")
 
 # Drop existing tables
+cursor.execute('DROP TABLE IF EXISTS topic_progress')
+cursor.execute('DROP TABLE IF EXISTS student_enrollments')
 cursor.execute('DROP TABLE IF EXISTS user_progress')
 cursor.execute('DROP TABLE IF EXISTS roadmap_topics')
 cursor.execute('DROP TABLE IF EXISTS roadmap_phases')
@@ -127,15 +129,30 @@ CREATE TABLE roadmap_topics (
 )
 ''')
 
-# Create User Progress table
+# Create Student Enrollments table
 cursor.execute('''
-CREATE TABLE user_progress (
+CREATE TABLE student_enrollments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER,
+    role_id INTEGER,
+    enrolled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status TEXT DEFAULT 'enrolled',
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (role_id) REFERENCES career_roles(id) ON DELETE CASCADE
+)
+''')
+
+# Create Topic Progress table
+cursor.execute('''
+CREATE TABLE topic_progress (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    role_id INTEGER,
     topic_id INTEGER,
-    status TEXT DEFAULT 'not_started',  -- not_started, learning, completed
+    completed BOOLEAN DEFAULT 0,
     completed_at TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (role_id) REFERENCES career_roles(id) ON DELETE CASCADE,
     FOREIGN KEY (topic_id) REFERENCES roadmap_topics(id) ON DELETE CASCADE
 )
 ''')

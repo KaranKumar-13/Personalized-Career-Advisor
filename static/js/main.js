@@ -267,7 +267,7 @@ async function handleFormSubmit(e) {
     const timeline = document.querySelector('input[name="timeline"]:checked')?.value;
 
     if (!name || !specialization || !currentYear || !careerGoal || !timeline) {
-        alert('Please fill in all fields!');
+        showError('Please fill in all required fields!');
         return;
     }
 
@@ -282,7 +282,7 @@ async function handleFormSubmit(e) {
 
     // Validate skills
     if (Object.keys(skills).length === 0) {
-        alert('Please select at least one skill!');
+        showError('Please select at least one skill!');
         return;
     }
 
@@ -317,6 +317,10 @@ async function handleFormSubmit(e) {
             body: JSON.stringify(userData)
         });
 
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
         const data = await response.json();
 
         if (data.success) {
@@ -326,16 +330,68 @@ async function handleFormSubmit(e) {
             // Redirect to roles page
             window.location.href = '/roles';
         } else {
-            alert('Error getting recommendations. Please try again.');
-            document.getElementById('loading').style.display = 'none';
-            document.getElementById('careerForm').style.display = 'block';
+            throw new Error(data.message || 'Error getting recommendations');
         }
 
     } catch (error) {
         console.error('Error:', error);
-        alert('Failed to connect to server. Please try again.');
+        showError('Failed to connect to server. Please try again.');
         document.getElementById('loading').style.display = 'none';
         document.getElementById('careerForm').style.display = 'block';
+    }
+}
+
+// ==========================================
+// ERROR & SUCCESS MESSAGES
+// ==========================================
+
+function showError(message) {
+    // Remove existing messages
+    const existing = document.querySelector('.error-message');
+    if (existing) existing.remove();
+
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'error-message';
+    errorDiv.innerHTML = `
+        <span style="font-size: 1.5rem;">⚠️</span>
+        <span>${message}</span>
+    `;
+
+    const formCard = document.querySelector('.form-card');
+    if (formCard) {
+        formCard.insertBefore(errorDiv, formCard.firstChild);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            errorDiv.style.opacity = '0';
+            setTimeout(() => errorDiv.remove(), 300);
+        }, 5000);
+    } else {
+        alert(message);
+    }
+}
+
+function showSuccess(message) {
+    // Remove existing messages
+    const existing = document.querySelector('.success-message');
+    if (existing) existing.remove();
+
+    const successDiv = document.createElement('div');
+    successDiv.className = 'success-message';
+    successDiv.innerHTML = `
+        <span style="font-size: 1.5rem;">✅</span>
+        <span>${message}</span>
+    `;
+
+    const formCard = document.querySelector('.form-card');
+    if (formCard) {
+        formCard.insertBefore(successDiv, formCard.firstChild);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            successDiv.style.opacity = '0';
+            setTimeout(() => successDiv.remove(), 300);
+        }, 5000);
     }
 }
 

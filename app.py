@@ -18,8 +18,6 @@ from datetime import datetime
 app = Flask(__name__)
 app.secret_key = 'your-secret-key-here-change-in-production'
 
-DATABASE = 'career_compass.db'
-
 def get_mdn_link(topic_name):
     """
     Map topic names to MDN (Mozilla Developer Network) documentation URLs.
@@ -133,10 +131,10 @@ def get_mdn_link(topic_name):
         'data visualization': 'https://matplotlib.org/stable/tutorials/index.html',
     }
     
-    # Check for exact matches first
-    for key, url in mdn_mappings.items():
+    # Check for exact matches first (sort by length descending to match specific topics first)
+    for key in sorted(mdn_mappings.keys(), key=len, reverse=True):
         if key in topic_lower:
-            return url
+            return mdn_mappings[key]
     
     # Default to MDN web docs if no match
     return 'https://developer.mozilla.org/en-US/docs/Learn'
@@ -491,10 +489,17 @@ def student_dashboard():
         return redirect(url_for('login'))
     
     user_id = session.get('user_id')
+    if not user_id:
+        return redirect(url_for('login'))
+    
     db = get_db()
     
     # Get user basic info
     user = db.execute('SELECT * FROM users WHERE id = ?', (user_id,)).fetchone()
+    
+    if not user:
+        session.clear()
+        return redirect(url_for('login'))
     
     # Get user preferences
     preferences = db.execute('SELECT * FROM user_preferences WHERE user_id = ?', (user_id,)).fetchone()
@@ -510,12 +515,12 @@ def student_dashboard():
     # Reconstruct profile
     profile = {
         'name': user['name'],
-        'specialization': user['specialization'],
+        'specialization': user['specialization'] or 'Not Set',
         'skills': json.loads(preferences['skills']) if preferences['skills'] else {},
         'interest_areas': json.loads(preferences['interest_areas']) if preferences['interest_areas'] else [],
-        'career_goal': preferences['career_goal'],
-        'timeline': preferences['timeline'],
-        'current_year': user['current_year']
+        'career_goal': preferences['career_goal'] or 'Not Set',
+        'timeline': preferences['timeline'] or 'Not Set',
+        'current_year': user['current_year'] or 1
     }
     
     # Get all roles and calculate compatibility
@@ -919,6 +924,208 @@ def get_role_progress(role_id):
         'total_topics': total
     })
 
+@app.route('/api/study-plan/<int:role_id>')
+def get_study_plan(role_id):
+    """Generate week-by-week study calendar and track progress"""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Not logged in'}), 401
+    
+    user_id = session['user_id']
+    db = get_db()
+    
+    # 1. Fetch user enrollment with role name
+    enrollment = db.execute('''
+        SELECT e.*, r.role_name, r.description FROM student_enrollments e
+        JOIN career_roles r ON e.role_id = r.id
+        WHERE e.user_id = ? AND e.role_id = ?
+    ''', (user_id, role_id)).fetchone()
+    
+    if not enrollment:
+        db.close()
+        return jsonify({'success': False, 'message': 'Not enrolled in this role'}), 404
+        
+    # 2. Fetch user preferences to get timeline
+    pref = db.execute('SELECT timeline FROM user_preferences WHERE user_id = ?', (user_id,)).fetchone()
+    timeline = pref['timeline'] if pref and pref['timeline'] else '6 months'
+    
+    # Map timeline to total weeks
+    timeline_map = {
+        '3 months': 12,
+        '6 months': 24,
+        '1 year': 52,
+        '2 years': 104
+    }
+    total_weeks = timeline_map.get(timeline, 24)
+    
+    # 3. Fetch role roadmap topics
+    phases = db.execute('''
+        SELECT * FROM roadmap_phases 
+        WHERE role_id = ? 
+        ORDER BY phase_number
+    ''', (role_id,)).fetchall()
+    
+    if not phases:
+        db.close()
+        return jsonify({'success': False, 'message': 'No roadmap available'}), 404
+        
+    all_topics = []
+    for phase in phases:
+        topics = db.execute('''
+            SELECT * FROM roadmap_topics 
+            WHERE phase_id = ? 
+            ORDER BY topic_order
+        ''', (phase['id'],)).fetchall()
+        for t in topics:
+            t_dict = dict(t)
+            t_dict['phase_name'] = phase['phase_name']
+            t_dict['phase_number'] = phase['phase_number']
+            all_topics.append(t_dict)
+            
+    if not all_topics:
+        db.close()
+        return jsonify({'success': False, 'message': 'No topics found for this roadmap'}), 404
+        
+    # 4. Get completed topic IDs for this user
+    completed_rows = db.execute('''
+        SELECT topic_id FROM topic_progress
+        WHERE user_id = ? AND role_id = ? AND completed = 1
+    ''', (user_id, role_id)).fetchall()
+    completed_ids = {row['topic_id'] for row in completed_rows}
+    
+    # 5. Distribute topics over weeks
+    w1 = max(1, round(total_weeks * 0.3))
+    w3 = max(1, round(total_weeks * 0.3))
+    w2 = max(1, total_weeks - w1 - w3)
+    
+    phase_weeks_allocation = {
+        1: w1,
+        2: w2,
+        3: w3
+    }
+    
+    weeks_schedule = []
+    for i in range(1, total_weeks + 1):
+        weeks_schedule.append({
+            'week_number': i,
+            'phase_name': '',
+            'topics': [],
+            'daily_hours': '1.5 hours/day',
+            'is_current': False,
+            'is_completed': True
+        })
+        
+    # Group topics by phase_number
+    topics_by_phase = {}
+    for t in all_topics:
+        p_num = t['phase_number']
+        if p_num not in topics_by_phase:
+            topics_by_phase[p_num] = []
+        topics_by_phase[p_num].append(t)
+        
+    week_offset = 0
+    for phase_num in sorted(topics_by_phase.keys()):
+        p_topics = topics_by_phase[phase_num]
+        p_weeks = phase_weeks_allocation.get(phase_num, 1)
+        phase_name = p_topics[0]['phase_name'] if p_topics else ''
+        
+        # Determine daily hours recommendation
+        if total_weeks <= 12:
+            daily_hours = '2.5 hours/day' if phase_num >= 2 else '2.0 hours/day'
+        elif total_weeks <= 24:
+            daily_hours = '1.5 hours/day' if phase_num >= 2 else '1.0 hours/day'
+        else:
+            daily_hours = '4-5 hours/week'
+            
+        for index, topic in enumerate(p_topics):
+            week_idx = int((index / len(p_topics)) * p_weeks)
+            week_idx = min(week_idx, p_weeks - 1)
+            target_week = week_offset + week_idx
+            
+            if target_week >= total_weeks:
+                target_week = total_weeks - 1
+                
+            weeks_schedule[target_week]['phase_name'] = phase_name
+            weeks_schedule[target_week]['daily_hours'] = daily_hours
+            weeks_schedule[target_week]['topics'].append({
+                'id': topic['id'],
+                'name': topic['topic_name'],
+                'completed': topic['id'] in completed_ids,
+                'is_essential': bool(topic['is_essential']),
+                'is_checkpoint': bool(topic['is_checkpoint'])
+            })
+            
+        week_offset += p_weeks
+        
+    # Fill empty weeks if any
+    last_phase_name = 'Foundation'
+    last_daily_hours = '1.5 hours/day'
+    for w in weeks_schedule:
+        if w['phase_name']:
+            last_phase_name = w['phase_name']
+            last_daily_hours = w['daily_hours']
+        else:
+            w['phase_name'] = last_phase_name
+            w['daily_hours'] = last_daily_hours
+            
+        if len(w['topics']) == 0:
+            w['is_completed'] = False
+        else:
+            w['is_completed'] = all(t['completed'] for t in w['topics'])
+            
+    # 6. Calculate current week of study
+    try:
+        enrolled_dt = datetime.strptime(enrollment['enrolled_at'].split('.')[0], '%Y-%m-%d %H:%M:%S')
+    except Exception:
+        enrolled_dt = datetime.now()
+        
+    delta_days = (datetime.now() - enrolled_dt).days
+    current_week_num = (delta_days // 7) + 1
+    current_week_num = max(1, min(current_week_num, total_weeks))
+    
+    weeks_schedule[current_week_num - 1]['is_current'] = True
+    
+    actual_completed_count = sum(
+        sum(1 for t in w['topics'] if t['completed'])
+        for w in weeks_schedule
+    )
+
+    # Count total topics expected to be completed up to current week
+    total_expected_topics = sum(
+        len(w['topics'])
+        for i, w in enumerate(weeks_schedule)
+        if (i + 1) <= current_week_num
+    )
+    
+    if actual_completed_count > total_expected_topics:
+        status = 'Ahead of Schedule'
+        status_color = 'success'
+        guidance = f'Great work! You are ahead of schedule. Keep checking off topics to complete the road ahead.'
+    elif actual_completed_count == total_expected_topics:
+        status = 'On Track'
+        status_color = 'primary'
+        guidance = f'You are perfectly on track! Maintain your pace of {weeks_schedule[current_week_num - 1]["daily_hours"]} to complete your plan.'
+    else:
+        status = 'Falling Behind'
+        status_color = 'danger'
+        needed_topics = total_expected_topics - actual_completed_count
+        guidance = f'You are falling behind by {needed_topics} topics. Try spending an extra 30-45 minutes per day to catch up!'
+        
+    db.close()
+    return jsonify({
+        'success': True,
+        'role_name': enrollment['role_name'],
+        'timeline': timeline,
+        'total_weeks': total_weeks,
+        'current_week': current_week_num,
+        'status': status,
+        'status_color': status_color,
+        'guidance': guidance,
+        'completed_count': actual_completed_count,
+        'expected_count': total_expected_topics,
+        'total_topics': len(all_topics),
+        'schedule': weeks_schedule
+    })
+
 @app.route('/roadmap/<int:role_id>')
 def roadmap_page(role_id):
     """Roadmap display page"""
@@ -939,18 +1146,5 @@ def get_specializations():
     return jsonify({'specializations': specializations})
 
 if __name__ == '__main__':
-    print("\n" + "="*60)
-    print(" Career Compass Platform Starting...")
-    print("="*60)
-    print("\n Server: http://localhost:5000")
-    print(" Advanced compatibility scoring enabled")
-    print(" Press CTRL+C to stop\n")
-    
-    # app.run(debug=True, host='0.0.0.0', port=5000)
-import os
-
-if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
-    app.run(host="0.0.0.0", port=port)
-
-    
+    app.run(host="0.0.0.0", port=port, debug=True)

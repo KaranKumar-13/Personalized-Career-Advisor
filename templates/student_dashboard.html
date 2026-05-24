@@ -303,7 +303,7 @@
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <script>
-        // Fetch and display enrolled roles
+        // Fetch and display enrolled roles with their pace status
         async function loadEnrollments() {
             try {
                 const response = await fetch('/api/my-enrollments');
@@ -314,35 +314,70 @@
                     const enrolledContent = document.getElementById('enrolledContent');
 
                     enrolledSection.style.display = 'block';
+                    enrolledContent.innerHTML = ''; // Clear prior content
 
-                    enrolledContent.innerHTML = data.enrollments.map(enrollment => `
-                        <div class="role-card-compact" style="flex-direction: column; align-items: stretch;">
-                            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
-                                <div>
-                                    <h3 style="margin: 0 0 0.5rem 0;">${enrollment.role_name}</h3>
-                                    <p style="margin: 0; color: var(--text-secondary); font-size: 0.9rem;">
-                                        Enrolled on ${new Date(enrollment.enrolled_at).toLocaleDateString()}
-                                    </p>
-                                </div>
-                                <div style="text-align: right;">
-                                    <div style="font-size: 1.5rem; font-weight: 700; color: var(--primary);">
-                                        ${enrollment.progress_percentage}%
+                    // Fetch study plans for all enrollments in parallel
+                    const enrollmentCards = await Promise.all(data.enrollments.map(async (enrollment) => {
+                        let statusText = 'Pace: Calculating...';
+                        let statusBg = 'var(--bg-tertiary)';
+                        let statusColor = 'var(--text-secondary)';
+                        
+                        try {
+                            const planResponse = await fetch(`/api/study-plan/${enrollment.role_id}`);
+                            const planData = await planResponse.json();
+                            if (planData.success) {
+                                statusText = planData.status;
+                                if (planData.status_color === 'success') {
+                                    statusBg = 'var(--gradient-success)';
+                                    statusColor = 'white';
+                                } else if (planData.status_color === 'danger') {
+                                    statusBg = 'var(--gradient-secondary)';
+                                    statusColor = 'white';
+                                } else {
+                                    statusBg = 'var(--gradient-primary)';
+                                    statusColor = 'white';
+                                }
+                            }
+                        } catch (err) {
+                            console.error('Error fetching plan status:', err);
+                        }
+
+                        return `
+                            <div class="role-card-compact" style="flex-direction: column; align-items: stretch; margin-bottom: 1rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                                    <div>
+                                        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                                            <h3 style="margin: 0;">${enrollment.role_name}</h3>
+                                            <span style="font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.6rem; border-radius: 12px; background: ${statusBg}; color: ${statusColor}; border: 1px solid var(--border-color);">
+                                                ${statusText}
+                                            </span>
+                                        </div>
+                                        <p style="margin: 0.5rem 0 0 0; color: var(--text-secondary); font-size: 0.9rem;">
+                                            Enrolled on ${new Date(enrollment.enrolled_at).toLocaleDateString()}
+                                        </p>
                                     </div>
-                                    <div style="font-size: 0.8rem; color: var(--text-secondary);">
-                                        ${enrollment.completed_topics}/${enrollment.total_topics} topics
+                                    <div style="text-align: right;">
+                                        <div style="font-size: 1.5rem; font-weight: 700; color: var(--primary);">
+                                            ${enrollment.progress_percentage}%
+                                        </div>
+                                        <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                                            ${enrollment.completed_topics}/${enrollment.total_topics} topics
+                                        </div>
                                     </div>
                                 </div>
+                                
+                                <div style="background: var(--bg-tertiary); border-radius: 8px; height: 12px; overflow: hidden; margin-bottom: 1rem;">
+                                    <div style="height: 100%; background: var(--gradient-primary); width: ${enrollment.progress_percentage}%; transition: width 0.3s ease;"></div>
+                                </div>
+                                
+                                <a href="/roadmap/${enrollment.role_id}" class="btn btn-primary" style="width: 100%; justify-content: center;">
+                                    Continue Learning →
+                                </a>
                             </div>
-                            
-                            <div style="background: var(--bg-tertiary); border-radius: 8px; height: 12px; overflow: hidden; margin-bottom: 1rem;">
-                                <div style="height: 100%; background: var(--gradient-primary); width: ${enrollment.progress_percentage}%; transition: width 0.3s ease;"></div>
-                            </div>
-                            
-                            <a href="/roadmap/${enrollment.role_id}" class="btn btn-primary" style="width: 100%;">
-                                Continue Learning →
-                            </a>
-                        </div>
-                    `).join('');
+                        `;
+                    }));
+
+                    enrolledContent.innerHTML = enrollmentCards.join('');
                 }
             } catch (error) {
                 console.error('Failed to load enrollments:', error);

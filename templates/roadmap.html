@@ -247,6 +247,68 @@
             <p class="header-subtitle" id="roleDescription">Your personalized learning path</p>
         </header>
 
+        <!-- Weekly Study Planner Widget -->
+        <div id="studyPlannerWidget" style="display: none; margin-bottom: 2rem;">
+            <div class="study-planner-card" style="background: var(--bg-secondary); border-radius: var(--border-radius-lg); padding: 1.5rem; box-shadow: var(--shadow-md); border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 1rem; animation: fadeInUp 0.8s ease-out;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <div>
+                        <h2 style="font-size: 1.3rem; font-weight: 700; margin: 0; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
+                            📅 Personalized Weekly Study Planner
+                        </h2>
+                        <p style="margin: 0.25rem 0 0 0; font-size: 0.85rem; color: var(--text-secondary);">
+                            Customized for your <strong id="plannerTimeline">...</strong> learning timeline
+                        </p>
+                    </div>
+                    <div id="plannerStatusBadge" class="btn" style="border-radius: 20px; font-size: 0.85rem; padding: 0.4rem 1rem; font-weight: 700; color: white;">
+                        ...
+                    </div>
+                </div>
+                
+                <div style="background: var(--bg-tertiary); border-radius: var(--border-radius-sm); padding: 1rem; border-left: 4px solid var(--primary);">
+                    <p id="plannerGuidance" style="margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-primary);">
+                        ...
+                    </p>
+                </div>
+
+                <!-- Pacing & Progress details -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 0.5rem;">
+                    <div style="background: var(--bg-tertiary); border-radius: var(--border-radius-sm); padding: 1rem; text-align: center;">
+                        <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Study Progress</div>
+                        <div style="font-size: 1.4rem; font-weight: 800; color: var(--primary);" id="plannerCompletedText">0 / 0 topics</div>
+                        <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;" id="plannerExpectedText">Expected: 0 topics</div>
+                    </div>
+                    <div style="background: var(--bg-tertiary); border-radius: var(--border-radius-sm); padding: 1rem; text-align: center;">
+                        <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Current Target Pace</div>
+                        <div style="font-size: 1.4rem; font-weight: 800; color: var(--primary);" id="plannerPaceText">...</div>
+                        <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.25rem;">Based on current week status</div>
+                    </div>
+                </div>
+
+                <!-- Current Week topics highlight -->
+                <div id="currentWeekTopicsCard" style="background: var(--bg-tertiary); border-radius: var(--border-radius-sm); padding: 1rem; margin-top: 0.5rem;">
+                    <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                        🎯 This Week's Core Focus (Week <span id="currentWeekNumText">1</span>)
+                    </h3>
+                    <div id="currentWeekTopicsList" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        <!-- Topics list loaded dynamically -->
+                    </div>
+                </div>
+
+                <!-- Collapsible Study Calendar Toggle -->
+                <div>
+                    <button id="toggleCalendarBtn" class="btn btn-secondary" style="width: 100%; justify-content: center; font-size: 0.85rem; border-radius: var(--border-radius-sm);">
+                        📅 View Complete Week-by-Week Calendar
+                    </button>
+                    
+                    <div id="completeCalendarCollapse" style="display: none; margin-top: 1rem; max-height: 350px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--border-radius-sm); padding: 1rem; background: var(--bg-tertiary);">
+                        <div id="fullCalendarScheduleList" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                            <!-- Full calendar list -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Roadmap Container -->
         <div class="roadmap-container" id="roadmapContainer">
             <!-- Phases will be inserted here -->
@@ -260,9 +322,122 @@
     </div>
 
     <script>
-        const roleId = {{ role_id }};
+        const roleId = parseInt("{{ role_id }}", 10);
         const container = document.getElementById('roadmapContainer');
         let completedTopicIds = [];
+
+        async function loadStudyPlan() {
+            try {
+                const res = await fetch(`/api/study-plan/${roleId}`);
+                const data = await res.json();
+                if (data.success) {
+                    renderStudyPlanner(data);
+                }
+            } catch (e) {
+                console.error('Failed to load study plan:', e);
+            }
+        }
+
+        function renderStudyPlanner(data) {
+            document.getElementById('studyPlannerWidget').style.display = 'block';
+            document.getElementById('plannerTimeline').textContent = data.timeline;
+            
+            const badge = document.getElementById('plannerStatusBadge');
+            badge.textContent = data.status;
+            badge.className = 'btn';
+            if (data.status_color === 'success') {
+                badge.style.background = 'var(--gradient-success)';
+            } else if (data.status_color === 'danger') {
+                badge.style.background = 'var(--gradient-secondary)';
+            } else {
+                badge.style.background = 'var(--gradient-primary)';
+            }
+            
+            document.getElementById('plannerGuidance').textContent = data.guidance;
+            document.getElementById('plannerCompletedText').textContent = `${data.completed_count} / ${data.total_topics} topics`;
+            document.getElementById('plannerExpectedText').textContent = `Pace Expected: ${data.expected_count} topics`;
+            
+            const currentWeekSchedule = data.schedule[data.current_week - 1] || data.schedule[0];
+            document.getElementById('plannerPaceText').textContent = currentWeekSchedule ? currentWeekSchedule.daily_hours : '1.5 hours/day';
+            document.getElementById('currentWeekNumText').textContent = data.current_week;
+            
+            const topicsListContainer = document.getElementById('currentWeekTopicsList');
+            topicsListContainer.innerHTML = '';
+            
+            if (currentWeekSchedule && currentWeekSchedule.topics && currentWeekSchedule.topics.length > 0) {
+                currentWeekSchedule.topics.forEach(topic => {
+                    const row = document.createElement('div');
+                    row.style.display = 'flex';
+                    row.style.justifyContent = 'space-between';
+                    row.style.alignItems = 'center';
+                    row.style.background = 'var(--bg-secondary)';
+                    row.style.padding = '0.5rem 0.75rem';
+                    row.style.borderRadius = 'var(--border-radius-sm)';
+                    row.style.fontSize = '0.85rem';
+                    row.style.borderLeft = topic.is_essential ? '3px solid var(--warning)' : '1px solid var(--border-color)';
+                    
+                    row.innerHTML = `
+                        <span style="font-weight: 500; text-decoration: ${topic.completed ? 'line-through' : 'none'}; opacity: ${topic.completed ? 0.6 : 1};">
+                            ${topic.is_essential ? '⭐ ' : ''}${topic.name}
+                        </span>
+                        <span style="font-size: 0.8rem; font-weight: 700; color: ${topic.completed ? 'var(--success)' : 'var(--text-secondary)'};">
+                            ${topic.completed ? '✓ Completed' : 'Pending'}
+                        </span>
+                    `;
+                    topicsListContainer.appendChild(row);
+                });
+            } else {
+                topicsListContainer.innerHTML = `<p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">No topics scheduled for this week.</p>`;
+            }
+            
+            const fullCalendarContainer = document.getElementById('fullCalendarScheduleList');
+            fullCalendarContainer.innerHTML = '';
+            
+            data.schedule.forEach(week => {
+                const item = document.createElement('div');
+                item.style.padding = '0.75rem';
+                item.style.borderRadius = 'var(--border-radius-sm)';
+                item.style.background = week.is_current ? 'var(--bg-secondary)' : 'rgba(255,255,255,0.02)';
+                item.style.border = week.is_current ? '2px solid var(--primary)' : '1px solid var(--border-color)';
+                
+                let topicText = '';
+                if (week.topics && week.topics.length > 0) {
+                    topicText = week.topics.map(t => `<span style="font-size: 0.8rem; background: var(--bg-tertiary); padding: 0.2rem 0.4rem; border-radius: 4px; display: inline-block; margin: 0.15rem; text-decoration: ${t.completed ? 'line-through' : 'none'}; opacity: ${t.completed ? 0.6 : 1};">${t.name}</span>`).join(' ');
+                } else {
+                    topicText = '<span style="font-size: 0.8rem; color: var(--text-secondary);">Review & Project Week</span>';
+                }
+                
+                item.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+                        <span style="font-weight: 700; font-size: 0.9rem;">
+                            Week ${week.week_number} ${week.is_current ? ' 🎯 (Current)' : ''}
+                        </span>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary); background: var(--primary); color: white; padding: 0.15rem 0.4rem; border-radius: 10px;">
+                            ${week.phase_name}
+                        </span>
+                    </div>
+                    <div style="margin-top: 0.25rem;">
+                        ${topicText}
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.4rem; font-size: 0.75rem; color: var(--text-secondary);">
+                        <span>⏱️ Pace: ${week.daily_hours}</span>
+                        <span style="font-weight: 700; color: ${week.is_completed ? 'var(--success)' : 'var(--text-secondary)'};">
+                            ${week.is_completed ? '✓ Completed' : 'Pending'}
+                        </span>
+                    </div>
+                `;
+                fullCalendarContainer.appendChild(item);
+            });
+            
+            const toggleBtn = document.getElementById('toggleCalendarBtn');
+            const collapseDiv = document.getElementById('completeCalendarCollapse');
+            
+            toggleBtn.onclick = function() {
+                const isHidden = collapseDiv.style.display === 'none';
+                collapseDiv.style.display = isHidden ? 'block' : 'none';
+                toggleBtn.textContent = isHidden ? '🔼 Hide Complete Weekly Calendar' : '📅 View Complete Week-by-Week Calendar';
+            };
+        }
 
         // Toggle topic completion
         async function toggleTopicProgress(topicId, completed) {
@@ -299,6 +474,9 @@
                         topicBox.style.opacity = '1';
                         topicBox.style.borderColor = '';
                     }
+
+                    // Refresh study plan progress status
+                    loadStudyPlan();
                 }
             } catch (error) {
                 console.error('Failed to update progress:', error);
@@ -319,6 +497,9 @@
             } catch (error) {
                 console.error('Failed to load progress:', error);
             }
+
+            // Load study plan details
+            loadStudyPlan();
 
             // Then load roadmap
             fetch(`/api/roadmap/${roleId}`)
@@ -470,15 +651,21 @@
         // Call the function to load roadmap with progress
         loadRoadmapWithProgress();
 
-        // Theme toggle
+        // Theme toggle (button-based, not checkbox)
         const themeToggle = document.getElementById('themeToggle');
         const currentTheme = localStorage.getItem('theme') || 'light';
         document.documentElement.setAttribute('data-theme', currentTheme);
-        themeToggle.checked = (currentTheme === 'dark');
-        themeToggle.addEventListener('change', function () {
-            const newTheme = this.checked ? 'dark' : 'light';
+        if (currentTheme === 'dark') {
+            themeToggle.querySelector('.theme-toggle-icon').textContent = '☀️';
+            themeToggle.querySelector('.theme-toggle-text').textContent = 'Light Mode';
+        }
+        themeToggle.addEventListener('click', function () {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const newTheme = isDark ? 'light' : 'dark';
             document.documentElement.setAttribute('data-theme', newTheme);
             localStorage.setItem('theme', newTheme);
+            themeToggle.querySelector('.theme-toggle-icon').textContent = newTheme === 'dark' ? '☀️' : '🌙';
+            themeToggle.querySelector('.theme-toggle-text').textContent = newTheme === 'dark' ? 'Light Mode' : 'Dark Mode';
         });
     </script>
 </body>
