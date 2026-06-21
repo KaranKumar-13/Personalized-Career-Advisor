@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Parent Dashboard - Career Compass</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="../static/css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         .dashboard-container {
@@ -93,7 +93,10 @@
                     <h1 class="header-title">👨‍👩‍👧‍👦 Parent Dashboard</h1>
                     <p class="header-subtitle">Monitor your child's career aspirations and progress</p>
                 </div>
-                <a href="/logout" class="btn btn-secondary">Logout</a>
+                <div style="display: flex; gap: 0.75rem; align-items: center;">
+                    <a href="/home" class="btn btn-primary">🏠 Home</a>
+                    <a href="/logout" class="btn btn-secondary">Logout</a>
+                </div>
             </div>
         </header>
 
@@ -103,8 +106,6 @@
         </div>
 
         <div id="studentsList">
-            {% if students %}
-            {% for student in students %}
             <div class="student-card" data-email="{{ student.email.lower() }}">
                 <h2>👤 {{ student.name }}</h2>
                 <p>Email: {{ student.email }}</p>
