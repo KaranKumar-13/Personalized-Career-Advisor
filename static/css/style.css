@@ -102,8 +102,8 @@ body {
 /* === Dark Mode Toggle Switch === */
 .theme-switch-container {
     position: fixed;
-    top: 20px;
-    right: 20px;
+    top: 10px;
+    left: 17px;
     z-index: 1000;
 }
 
@@ -153,7 +153,7 @@ body {
 /* Sun icon (light mode) */
 .slider .sun-icon {
     position: absolute;
-    left: 10px;
+    left: 7px;
     top: 50%;
     transform: translateY(-50%);
     font-size: 16px;
@@ -164,7 +164,7 @@ body {
 /* Moon icon (dark mode) */
 .slider .moon-icon {
     position: absolute;
-    right: 10px;
+    right: 7px;
     top: 50%;
     transform: translateY(-50%);
     font-size: 16px;
@@ -205,6 +205,24 @@ input:checked+.slider .moon-icon {
 .header {
     padding: 1.5rem 0 1rem 0;
     animation: fadeInDown 0.8s ease-out;
+}
+
+.newdash{
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.left{
+    display:flex;
+    flex-direction: column;
+}
+
+.right{
+    display: flex;
+    width: 450px;
+    height: 50px;
+    justify-content: space-between;
 }
 
 .header-title {

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Career Compass - Find Your Perfect Tech Career</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="../static/css/style.css">
 </head>
 
 <body>
@@ -24,18 +24,15 @@
     <div class="container">
         <!-- Header -->
         <header class="header">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div>
+            <div class="newdash">
+                <div class="left">
                     <h1 class="header-title">🚀 Career Compass</h1>
                     <p class="header-subtitle">Discover your perfect tech career with AI-powered matching</p>
                 </div>
-                <div style="display: flex; gap: 0.75rem; align-items: center;">
-                    {% if is_parent %}
-                    <a href="/dashboard" class="btn btn-primary">👨‍👩‍👧‍👦 Dashboard</a>
-                    {% else %}
-                    <a href="/student-dashboard" class="btn btn-primary">📊 My Dashboard</a>
-                    {% endif %}
-                    <a href="/logout" class="btn btn-secondary">Logout</a>
+                <div class="right">
+                    <a href="dashboard.html" class="btn btn-primary">👨‍👩‍👧‍👦 Dashboard</a>
+                    <a href="student_dashboard.html" class="btn btn-primary">📊 My Dashboard</a>
+                    <a href="login.html" class="btn btn-secondary">Login</a>
                 </div>
             </div>
         </header>

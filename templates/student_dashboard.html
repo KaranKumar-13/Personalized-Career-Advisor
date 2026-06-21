@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Dashboard - Career Compass</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="../static/css/style.css">
     <style>
         .dashboard-container {
             max-width: 1100px;
@@ -205,7 +205,6 @@
             </div>
         </header>
 
-        {% if not has_profile %}
         <!-- Empty State -->
         <div class="section-card">
             <div class="empty-state">
@@ -215,7 +214,6 @@
                 <a href="/home" class="btn btn-primary btn-large">Complete Your Profile</a>
             </div>
         </div>
-        {% else %}
         <!-- Profile Overview -->
         <div class="profile-overview">
             <div class="profile-header">
