@@ -12,10 +12,13 @@ os.makedirs('database', exist_ok=True)
 # Connect to database
 conn = sqlite3.connect('database/career_compass.db')
 cursor = conn.cursor()
+cursor.execute("PRAGMA foreign_keys = ON;")
 
 print("Creating advanced database schema...")
 
 # Drop existing tables
+cursor.execute('DROP TABLE IF EXISTS student_enrollments')
+cursor.execute('DROP TABLE IF EXISTS topic_progress')
 cursor.execute('DROP TABLE IF EXISTS user_progress')
 cursor.execute('DROP TABLE IF EXISTS roadmap_topics')
 cursor.execute('DROP TABLE IF EXISTS roadmap_phases')
@@ -137,6 +140,36 @@ CREATE TABLE user_progress (
     completed_at TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (topic_id) REFERENCES roadmap_topics(id) ON DELETE CASCADE
+)
+''')
+
+# Create Student Enrollments table
+cursor.execute('''
+CREATE TABLE student_enrollments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    role_id INTEGER NOT NULL,
+    enrolled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status TEXT DEFAULT 'active',
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (role_id) REFERENCES career_roles(id) ON DELETE CASCADE,
+    UNIQUE(user_id, role_id)
+)
+''')
+
+# Create Topic Progress table
+cursor.execute('''
+CREATE TABLE topic_progress (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    role_id INTEGER NOT NULL,
+    topic_id INTEGER NOT NULL,
+    completed BOOLEAN DEFAULT 0,
+    completed_at TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (role_id) REFERENCES career_roles(id) ON DELETE CASCADE,
+    FOREIGN KEY (topic_id) REFERENCES roadmap_topics(id) ON DELETE CASCADE,
+    UNIQUE(user_id, role_id, topic_id)
 )
 ''')
 

@@ -144,6 +144,7 @@ def get_mdn_link(topic_name):
 # Database helper
 def get_db():
     conn = sqlite3.connect('database/career_compass.db')
+    conn.execute("PRAGMA foreign_keys = ON;")
     conn.row_factory = sqlite3.Row
     return conn
 
